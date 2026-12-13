@@ -2,33 +2,53 @@
 import streamlit as st
 from google import genai
 
+# =====================================
+# AI MOVIE RECAP AUTO
+# =====================================
+
 st.set_page_config(
     page_title="AI MOVIE RECAP AUTO",
-    page_icon="🎬",
+    page_icon="",
     layout="wide"
 )
 
-st.title("🎬 AI MOVIE RECAP AUTO")
+st.title(" AI MOVIE RECAP AUTO")
 st.caption("Myanmar Movie Recap Creator")
 
+# Gemini API
 try:
     API_KEY = st.secrets["GEMINI_API_KEY"]
     client = genai.Client(api_key=API_KEY)
 except Exception:
     client = None
 
-st.header("🎥 Movie Information")
-
-movie_name = st.text_input("Movie Name")
-
-country = st.selectbox(
-    "Movie Country",
-    ["Korea", "China", "Japan", "India", "Other"]
+st.info(
+    "ဒီ App သည် ဇာတ်ကားအချက်အလက်အပေါ်မူတည်ပြီး "
+    "မြန်မာဘာသာ Recap ဇာတ်ညွှန်းရေးပေးပါသည်။"
 )
+
+# Movie information
+st.header(" Movie Information")
 
 category = st.selectbox(
     "Movie Category",
-    ["International Movie", "Ancient Rome / Gladiator"]
+    [
+        "International Movie",
+        "Ancient Rome / Gladiator"
+    ]
+)
+
+if category == "International Movie":
+    country = st.selectbox(
+        "Movie Country",
+        ["Korea", "China", "Japan", "India", "Other"]
+    )
+else:
+    country = "Ancient Rome"
+
+movie_name = st.text_input(
+    "Movie Name",
+    placeholder="ဇာတ်ကားအမည် ရေးထည့်ပါ"
 )
 
 duration = st.selectbox(
@@ -36,91 +56,116 @@ duration = st.selectbox(
     ["15 Minutes", "20 Minutes"]
 )
 
-synopsis = st.text_area(
+style = st.selectbox(
+    "Narration Style",
+    [
+        "မြန်မာစကားပြော သဘာဝပုံစံ",
+        "စိတ်လှုပ်ရှားဖွယ် ပုံစံ",
+        "ရုပ်ရှင်ဇာတ်ကြောင်း ပြောပြသည့်ပုံစံ"
+    ]
+)
+
+story = st.text_area(
     "Movie Story / Information",
-    placeholder="ဒီဇာတ်ကားအကြောင်း သိထားတဲ့ အချက်အလက်တွေ ရေးပါ..."
+    placeholder="ဇာတ်ကားအကြောင်း သိထားသမျှ ရေးထည့်ပါ။"
 )
 
-st.header("©️ Copyright Safety")
+# Copyright check
+st.header(" Copyright Safety")
 
-source = st.selectbox(
+source_type = st.selectbox(
     "Media Source",
-    ["Public Domain", "Creative Commons",
-     "Licensed / Authorized", "Permission Not Confirmed"]
+    [
+        "Public Domain",
+        "Creative Commons",
+        "Licensed / Authorized",
+        "Permission Not Confirmed"
+    ]
 )
 
-permission = st.checkbox(
-    "Media အသုံးပြုခွင့်ရှိကြောင်း စစ်ဆေးပြီးပါပြီ"
+copyright_ok = st.checkbox(
+    "အသုံးပြုမည့် Media အတွက် ခွင့်ပြုချက်ရှိကြောင်း အတည်ပြုပါသည်"
 )
 
 st.warning(
-    "Copyright ချိုးဖောက်မှုမရှိကြောင်း 100% အာမခံမရပါ။ "
-    "ခွင့်ပြုချက်ရှိသော Media များသာ အသုံးပြုပါ။"
+    "ခွင့်ပြုချက်မရှိသော ဇာတ်ကားအပြည့်အစုံ သို့မဟုတ် "
+    "မူပိုင်ခွင့်ရှိသော Video များကို ပြန်တင်ခြင်း မပြုပါနှင့်။"
 )
 
-if st.button("✨ Create Myanmar Recap"):
+# Generate recap
+if st.button(" Create Myanmar Recap", type="primary"):
 
     if not movie_name.strip():
-        st.error("Movie Name ထည့်ပါ။")
+        st.error("ဇာတ်ကားအမည် အရင်ထည့်ပါ။")
 
-    elif not synopsis.strip():
-        st.error("Movie အကြောင်းအချက်အလက် ထည့်ပါ။")
+    elif not story.strip():
+        st.error("ဇာတ်ကားအကြောင်း အချက်အလက် ထည့်ပါ။")
 
-    elif source == "Permission Not Confirmed" or not permission:
-        st.error("Media အသုံးပြုခွင့်ကို အရင်စစ်ဆေးပါ။")
+    elif not copyright_ok:
+        st.error("Media အသုံးပြုခွင့်ကို အရင်အတည်ပြုပါ။")
 
     elif client is None:
-        st.error("Gemini API Key မတွေ့ပါ။ Secrets ကိုစစ်ပါ။")
+        st.error(
+            "Gemini API Key မတွေ့ပါ။ "
+            "Streamlit Settings > Secrets ကို စစ်ဆေးပါ။"
+        )
 
     else:
-        with st.spinner("AI က မြန်မာဇာတ်ကြောင်းရေးနေပါတယ်..."):
-            try:
-                prompt = f"""
-သင်သည် မြန်မာဘာသာဖြင့် Movie Recap ရေးသားသူဖြစ်သည်။
+        prompt = f"""
+သင်သည် မြန်မာဘာသာ Movie Recap ဇာတ်ညွှန်းရေးသားသူဖြစ်သည်။
 
-Movie: {movie_name}
-Country: {country}
-Category: {category}
-Duration: {duration}
+ဇာတ်ကားအမည်: {movie_name}
+အမျိုးအစား: {category}
+နိုင်ငံ: {country}
+ကြာချိန်: {duration}
+ပြောပြပုံ: {style}
 
-အောက်ပါအချက်အလက်များကိုသာ အခြေခံပါ။
-မသိသောဇာတ်ကွက်များကို မဖန်တီးပါနှင့်။
+ဇာတ်ကားအကြောင်း:
+{story}
 
-Story Information:
-{synopsis}
+လုပ်ဆောင်ရန် -
 
-လုပ်ဆောင်ရန်:
-1. မြန်မာစကားပြောသဘာဝကျကျ ရေးပါ။
-2. စိတ်ဝင်စားဖွယ် မိတ်ဆက်ပါ။
-3. ဇာတ်လမ်းကို အစဉ်လိုက် ရှင်းပြပါ။
-4. ကိုယ်ပိုင်သုံးသပ်ချက် ထည့်ပါ။
-5. နိဂုံးချုပ်ပါ။
-6. မူရင်းဇာတ်ညွှန်းကို ကူးမချပါနှင့်။
-7. ရုပ်ရှင်ထဲက Dialogue များကို မကူးပါနှင့်။
-8. မိနစ် {duration} ခန့်အတွက် အသေးစိတ်ရေးပါ။
+1. မြန်မာဘာသာဖြင့်သာ ရေးပါ။
+2. စတင်ချိန်တွင် စိတ်ဝင်စားဖွယ် မိတ်ဆက်ပါ။
+3. ဇာတ်လမ်းကို အစမှအဆုံး အစီအစဉ်တကျ ပြောပြပါ။
+4. အရေးကြီးသော ဇာတ်ကောင်များနှင့် ဖြစ်ရပ်များကို ရှင်းပြပါ။
+5. နားထောင်သူ စိတ်ဝင်စားစေရန် ဇာတ်ကြောင်းပြောဟန် အသုံးပြုပါ။
+6. မူရင်းဇာတ်ကားထဲမှ စကားပြောခန်းများကို
+   အရှည်ကြီး တိုက်ရိုက်မကူးပါနှင့်။
+7. မသိသော အချက်အလက်များကို အမှန်ဟု မဖန်တီးပါနှင့်။
+8. နောက်ဆုံးတွင် ဇာတ်သိမ်းနှင့် အနှစ်ချုပ် ထည့်ပါ။
+9. {duration} ခန့် အသံဖတ်နိုင်မည့်
+   အသေးစိတ် ဇာတ်ညွှန်းရေးပါ။
+10. အပိုင်းခေါင်းစဉ်များ ခွဲရေးပါ။
 
-မြန်မာဘာသာဖြင့် ရေးပါ။
+မြန်မာ Movie Recap Script ကို အပြည့်အစုံရေးပါ။
 """
 
+        try:
+            with st.spinner("AI က ဇာတ်လမ်းရေးနေပါသည်..."):
+
                 response = client.models.generate_content(
-                    model="gemini-3.5-flash-lite",
-                    contents=prompt,
-                    config={"max_output_tokens": 8192}
+                    model="gemini-2.5-flash",
+                    contents=prompt
                 )
 
-                st.success("မြန်မာ Movie Recap ရပါပြီ!")
-                st.subheader("📝 Myanmar Recap Script")
-                st.write(response.text)
+            recap_text = response.text
 
-                st.download_button(
-                    "Download Recap TXT",
-                    response.text,
-                    file_name="myanmar_recap.txt"
-                )
+            st.success("မြန်မာ Movie Recap ရပါပြီ!")
 
-            except Exception as e:
-                st.error("AI ချိတ်ဆက်မှု မအောင်မြင်ပါ။")
-                st.code(str(e))
+            st.header(" Myanmar Recap Script")
+            st.write(recap_text)
+
+            st.download_button(
+                " Download Recap TXT",
+                recap_text,
+                file_name="myanmar_movie_recap.txt",
+                mime="text/plain"
+            )
+
+        except Exception as e:
+            st.error("AI ချိတ်ဆက်မှု မအောင်မြင်ပါ။")
+            st.code(str(e))
 
 st.divider()
-st.caption("AI MOVIE RECAP AUTO | Version 2.0")
+st.caption("AI MOVIE RECAP AUTO | Version 3.0")
