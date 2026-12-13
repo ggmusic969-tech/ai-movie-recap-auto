@@ -1,3 +1,4 @@
+
 import streamlit as st
 from google import genai
 import asyncio
@@ -15,6 +16,13 @@ st.set_page_config(
 
 st.title("🎬 AI MOVIE RECAP AUTO")
 st.caption("Myanmar Movie Recap Creator")
+
+# Keep generated content
+if "recap_text" not in st.session_state:
+    st.session_state.recap_text = ""
+
+if "audio_data" not in st.session_state:
+    st.session_state.audio_data = None
 
 # Gemini API
 try:
@@ -144,71 +152,82 @@ if st.button("Create Myanmar Recap", type="primary"):
 
         try:
             with st.spinner("AI က ဇာတ်လမ်းရေးနေပါသည်..."):
-
                 response = client.models.generate_content(
                     model="gemini-3.5-flash-lite",
                     contents=prompt
                 )
 
-            recap_text = response.text
-
-            if not recap_text:
+            if not response.text:
                 st.error("AI မှ ဇာတ်ညွှန်း မရရှိပါ။")
             else:
+                st.session_state.recap_text = response.text
+                st.session_state.audio_data = None
                 st.success("မြန်မာ Movie Recap ရပါပြီ!")
-
-                st.header("Myanmar Recap Script")
-                st.write(recap_text)
-
-                st.download_button(
-                    "Download Recap TXT",
-                    recap_text,
-                    file_name="myanmar_movie_recap.txt",
-                    mime="text/plain"
-                )
-
-                # Myanmar voice generation
-                st.subheader("🔊 မြန်မာအသံဖတ်ရန်")
-
-                if st.button("အသံထုတ်မည်"):
-
-                    audio_file = "myanmar_recap.mp3"
-
-                    async def make_audio():
-                        communicate = edge_tts.Communicate(
-                            recap_text,
-                            "my-MM-ThihaNeural"
-                        )
-                        await communicate.save(audio_file)
-
-                    try:
-                        with st.spinner("မြန်မာအသံ ထုတ်နေပါသည်..."):
-                            asyncio.run(make_audio())
-
-                        with open(audio_file, "rb") as f:
-                            audio_data = f.read()
-
-                        st.success("အသံထုတ်ပြီးပါပြီ။")
-
-                        st.audio(
-                            audio_data,
-                            format="audio/mp3"
-                        )
-
-                        st.download_button(
-                            "အသံ Download လုပ်မည်",
-                            audio_data,
-                            file_name="myanmar_recap.mp3",
-                            mime="audio/mpeg"
-                        )
-
-                    except Exception as e:
-                        st.error("အသံထုတ်ရာတွင် အမှားရှိနေပါသည်။")
-                        st.code(str(e))
 
         except Exception as e:
             st.error("AI ချိတ်ဆက်မှု မအောင်မြင်ပါ။")
             st.code(str(e))
 
+
+# Display saved recap
+if st.session_state.recap_text:
+
+    st.divider()
+    st.header("📝 Myanmar Recap Script")
+    st.write(st.session_state.recap_text)
+
+    st.download_button(
+        "Download Recap TXT",
+        st.session_state.recap_text,
+        file_name="myanmar_movie_recap.txt",
+        mime="text/plain"
+    )
+
+    # Voice generation
+    st.subheader("🔊 မြန်မာအသံဖတ်ရန်")
+
+    if st.button("အသံထုတ်မည်"):
+
+        async def make_audio():
+            communicate = edge_tts.Communicate(
+                st.session_state.recap_text,
+                "my-MM-ThihaNeural"
+            )
+
+            audio_chunks = []
+
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_chunks.append(chunk["data"])
+
+            return b"".join(audio_chunks)
+
+        try:
+            with st.spinner("မြန်မာအသံ ထုတ်နေပါသည်..."):
+                st.session_state.audio_data = asyncio.run(
+                    make_audio()
+                )
+
+            st.success("အသံထုတ်ပြီးပါပြီ။")
+
+        except Exception as e:
+            st.error("အသံထုတ်ရာတွင် အမှားရှိနေပါသည်။")
+            st.code(str(e))
+
+    # Display saved audio
+    if st.session_state.audio_data:
+
+        st.audio(
+            st.session_state.audio_data,
+            format="audio/mp3"
+        )
+
+        st.download_button(
+            "အသံ Download လုပ်မည်",
+            st.session_state.audio_data,
+            file_name="myanmar_recap.mp3",
+            mime="audio/mpeg"
+        )
+
 st.divider()
-st.caption("AI MOVIE RECAP AUTO | Version 3.0")
+st.caption("AI MOVIE RECAP AUTO | Version 4.0")
