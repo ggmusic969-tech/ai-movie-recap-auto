@@ -1,10 +1,7 @@
-
 import streamlit as st
-from google import genai 
+from google import genai
 import asyncio
 import edge_tts
-import tempfile
-import os
 
 # =====================================
 # AI MOVIE RECAP AUTO
@@ -12,11 +9,11 @@ import os
 
 st.set_page_config(
     page_title="AI MOVIE RECAP AUTO",
-    page_icon="",
+    page_icon="🎬",
     layout="wide"
 )
 
-st.title(" AI MOVIE RECAP AUTO")
+st.title("🎬 AI MOVIE RECAP AUTO")
 st.caption("Myanmar Movie Recap Creator")
 
 # Gemini API
@@ -32,7 +29,7 @@ st.info(
 )
 
 # Movie information
-st.header(" Movie Information")
+st.header("🎥 Movie Information")
 
 category = st.selectbox(
     "Movie Category",
@@ -75,7 +72,7 @@ story = st.text_area(
 )
 
 # Copyright check
-st.header(" Copyright Safety")
+st.header("©️ Copyright Safety")
 
 source_type = st.selectbox(
     "Media Source",
@@ -97,7 +94,7 @@ st.warning(
 )
 
 # Generate recap
-if st.button(" Create Myanmar Recap", type="primary"):
+if st.button("Create Myanmar Recap", type="primary"):
 
     if not movie_name.strip():
         st.error("ဇာတ်ကားအမည် အရင်ထည့်ပါ။")
@@ -155,44 +152,61 @@ if st.button(" Create Myanmar Recap", type="primary"):
 
             recap_text = response.text
 
-            st.success("မြန်မာ Movie Recap ရပါပြီ!")
+            if not recap_text:
+                st.error("AI မှ ဇာတ်ညွှန်း မရရှိပါ။")
+            else:
+                st.success("မြန်မာ Movie Recap ရပါပြီ!")
 
-            st.header(" Myanmar Recap Script")
-            st.write(recap_text)
+                st.header("Myanmar Recap Script")
+                st.write(recap_text)
 
-            st.download_button(
-                " Download Recap TXT",
-                recap_text,
-                file_name="myanmar_movie_recap.txt",
-                mime="text/plain"
-            )
-            
-        st.subheader("မြန်မာအသံဖတ်ရန်")
-
-            if st.button("အသံထုတ်မည်"):
-                audio_file = "myanmar_recap.mp3"
-
-                async def make_audio():
-                communicate = edge_tts.Communicate(
+                st.download_button(
+                    "Download Recap TXT",
                     recap_text,
-                    "my-MM-ThihaNeural"
+                    file_name="myanmar_movie_recap.txt",
+                    mime="text/plain"
                 )
-                await communicate.save(audio_file)
 
-            asyncio.run(make_audio())
+                # Myanmar voice generation
+                st.subheader("🔊 မြန်မာအသံဖတ်ရန်")
 
-                with open(audio_file, "rb") as f:
-                audio_data = f.read()
+                if st.button("အသံထုတ်မည်"):
 
-            st.audio(audio_data, format="audio/mp3")
-            st.download_button(
-                "အသံ Download လုပ်မည်",
-                audio_data,
-                file_name=audio_file,
-                mime="audio/mpeg"
-            )        
-        
-except Exception as e:
+                    audio_file = "myanmar_recap.mp3"
+
+                    async def make_audio():
+                        communicate = edge_tts.Communicate(
+                            recap_text,
+                            "my-MM-ThihaNeural"
+                        )
+                        await communicate.save(audio_file)
+
+                    try:
+                        with st.spinner("မြန်မာအသံ ထုတ်နေပါသည်..."):
+                            asyncio.run(make_audio())
+
+                        with open(audio_file, "rb") as f:
+                            audio_data = f.read()
+
+                        st.success("အသံထုတ်ပြီးပါပြီ။")
+
+                        st.audio(
+                            audio_data,
+                            format="audio/mp3"
+                        )
+
+                        st.download_button(
+                            "အသံ Download လုပ်မည်",
+                            audio_data,
+                            file_name="myanmar_recap.mp3",
+                            mime="audio/mpeg"
+                        )
+
+                    except Exception as e:
+                        st.error("အသံထုတ်ရာတွင် အမှားရှိနေပါသည်။")
+                        st.code(str(e))
+
+        except Exception as e:
             st.error("AI ချိတ်ဆက်မှု မအောင်မြင်ပါ။")
             st.code(str(e))
 
