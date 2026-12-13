@@ -166,39 +166,31 @@ if st.button(" Create Myanmar Recap", type="primary"):
                 file_name="myanmar_movie_recap.txt",
                 mime="text/plain"
             )
-            st.subheader("မြန်မာအသံဖတ်ရန်")
-            voice = st.selectbox(
-                "အသံရွေးပါ",
-                ["my-MM-ThihaNeural"]
-            )
+            
+        st.subheader("မြန်မာအသံဖတ်ရန်")
 
             if st.button("အသံထုတ်မည်"):
-                audio_path = tempfile.mktemp(suffix=".mp3")
+                audio_file = "myanmar_recap.mp3"
 
                 async def make_audio():
-                    communicate = edge_tts.Communicate(
-                        recap_text, voice
-                    )
-                    await communicate.save(audio_path)
+                communicate = edge_tts.Communicate(
+                    recap_text,
+                    "my-MM-ThihaNeural"
+                )
+                await communicate.save(audio_file)
 
-                try:
-                    asyncio.run(make_audio())
+            asyncio.run(make_audio())
 
-                    with open(audio_path, "rb") as f:
-                        audio_data = f.read()
+                with open(audio_file, "rb") as f:
+                audio_data = f.read()
 
-                    st.audio(audio_data, format="audio/mp3")
-
-                    st.download_button(
-                        "Download MP3",
-                        audio_data,
-                        file_name="myanmar_recap.mp3",
-                        mime="audio/mpeg"
-                    )
-                finally:
-                    if os.path.exists(audio_path):
-                        os.remove(audio_path)
-
+            st.audio(audio_data, format="audio/mp3")
+            st.download_button(
+                "အသံ Download လုပ်မည်",
+                audio_data,
+                file_name=audio_file,
+                mime="audio/mpeg"
+            )        
         
 except Exception as e:
             st.error("AI ချိတ်ဆက်မှု မအောင်မြင်ပါ။")
