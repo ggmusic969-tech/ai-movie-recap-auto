@@ -1,11 +1,16 @@
 
 import streamlit as st
 from google import genai
-import asyncio
 import edge_tts
+import asyncio
+import tempfile
+import subprocess
+import shutil
+import os
+import re
 
 # =====================================
-# AI MOVIE RECAP AUTO
+# AI MOVIE RECAP AUTO VERSION 5.0
 # =====================================
 
 st.set_page_config(
@@ -15,9 +20,9 @@ st.set_page_config(
 )
 
 st.title("🎬 AI MOVIE RECAP AUTO")
-st.caption("Myanmar Movie Recap Creator")
+st.caption("Myanmar Movie Recap Creator | Version 5.0")
 
-# Keep generated content
+# Save data during app session
 if "recap_text" not in st.session_state:
     st.session_state.recap_text = ""
 
@@ -31,12 +36,49 @@ try:
 except Exception:
     client = None
 
-st.info(
-    "ဒီ App သည် ဇာတ်ကားအချက်အလက်အပေါ်မူတည်ပြီး "
-    "မြန်မာဘာသာ Recap ဇာတ်ညွှန်းရေးပေးပါသည်။"
-)
 
-# Movie information
+# =====================================
+# TEXT CHUNK FUNCTION
+# =====================================
+
+def split_text(text, max_chars=2200):
+    sentences = re.split(r'(?<=[။.!?])\s*', text.strip())
+
+    chunks = []
+    current = ""
+
+    for sentence in sentences:
+        sentence = sentence.strip()
+
+        if not sentence:
+            continue
+
+        if len(sentence) > max_chars:
+            if current:
+                chunks.append(current)
+                current = ""
+
+            for i in range(0, len(sentence), max_chars):
+                chunks.append(sentence[i:i + max_chars])
+
+        elif len(current) + len(sentence) + 1 <= max_chars:
+            current = (current + " " + sentence).strip()
+
+        else:
+            if current:
+                chunks.append(current)
+            current = sentence
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
+
+# =====================================
+# MOVIE INFORMATION
+# =====================================
+
 st.header("🎥 Movie Information")
 
 category = st.selectbox(
@@ -76,10 +118,15 @@ style = st.selectbox(
 
 story = st.text_area(
     "Movie Story / Information",
-    placeholder="ဇာတ်ကားအကြောင်း သိထားသမျှ ရေးထည့်ပါ။"
+    placeholder="ဇာတ်ကားအကြောင်း သိထားသမျှ ရေးထည့်ပါ။",
+    height=180
 )
 
-# Copyright check
+
+# =====================================
+# COPYRIGHT SAFETY
+# =====================================
+
 st.header("©️ Copyright Safety")
 
 source_type = st.selectbox(
@@ -101,7 +148,11 @@ st.warning(
     "မူပိုင်ခွင့်ရှိသော Video များကို ပြန်တင်ခြင်း မပြုပါနှင့်။"
 )
 
-# Generate recap
+
+# =====================================
+# GENERATE RECAP
+# =====================================
+
 if st.button("Create Myanmar Recap", type="primary"):
 
     if not movie_name.strip():
@@ -116,10 +167,11 @@ if st.button("Create Myanmar Recap", type="primary"):
     elif client is None:
         st.error(
             "Gemini API Key မတွေ့ပါ။ "
-            "Streamlit Settings > Secrets ကို စစ်ဆေးပါ။"
+            "Streamlit Secrets ကို စစ်ဆေးပါ။"
         )
 
     else:
+
         prompt = f"""
 သင်သည် မြန်မာဘာသာ Movie Recap ဇာတ်ညွှန်းရေးသားသူဖြစ်သည်။
 
@@ -135,14 +187,14 @@ if st.button("Create Myanmar Recap", type="primary"):
 လုပ်ဆောင်ရန် -
 
 1. မြန်မာဘာသာဖြင့်သာ ရေးပါ။
-2. စတင်ချိန်တွင် စိတ်ဝင်စားဖွယ် မိတ်ဆက်ပါ။
+2. စိတ်ဝင်စားဖွယ် မိတ်ဆက်ပါ။
 3. ဇာတ်လမ်းကို အစမှအဆုံး အစီအစဉ်တကျ ပြောပြပါ။
 4. အရေးကြီးသော ဇာတ်ကောင်များနှင့် ဖြစ်ရပ်များကို ရှင်းပြပါ။
 5. နားထောင်သူ စိတ်ဝင်စားစေရန် ဇာတ်ကြောင်းပြောဟန် အသုံးပြုပါ။
 6. မူရင်းဇာတ်ကားထဲမှ စကားပြောခန်းများကို
    အရှည်ကြီး တိုက်ရိုက်မကူးပါနှင့်။
 7. မသိသော အချက်အလက်များကို အမှန်ဟု မဖန်တီးပါနှင့်။
-8. နောက်ဆုံးတွင် ဇာတ်သိမ်းနှင့် အနှစ်ချုပ် ထည့်ပါ။
+8. ဇာတ်သိမ်းနှင့် အနှစ်ချုပ် ထည့်ပါ။
 9. {duration} ခန့် အသံဖတ်နိုင်မည့်
    အသေးစိတ် ဇာတ်ညွှန်းရေးပါ။
 10. အပိုင်းခေါင်းစဉ်များ ခွဲရေးပါ။
@@ -152,6 +204,7 @@ if st.button("Create Myanmar Recap", type="primary"):
 
         try:
             with st.spinner("AI က ဇာတ်လမ်းရေးနေပါသည်..."):
+
                 response = client.models.generate_content(
                     model="gemini-3.5-flash-lite",
                     contents=prompt
@@ -159,21 +212,27 @@ if st.button("Create Myanmar Recap", type="primary"):
 
             if not response.text:
                 st.error("AI မှ ဇာတ်ညွှန်း မရရှိပါ။")
+
             else:
                 st.session_state.recap_text = response.text
                 st.session_state.audio_data = None
-                st.success("မြန်မာ Movie Recap ရပါပြီ!")
+
+                st.success("မြန်မာ Movie Recap ရပါပြီ။")
 
         except Exception as e:
             st.error("AI ချိတ်ဆက်မှု မအောင်မြင်ပါ။")
             st.code(str(e))
 
 
-# Display saved recap
+# =====================================
+# DISPLAY RECAP
+# =====================================
+
 if st.session_state.recap_text:
 
     st.divider()
     st.header("📝 Myanmar Recap Script")
+
     st.write(st.session_state.recap_text)
 
     st.download_button(
@@ -183,39 +242,119 @@ if st.session_state.recap_text:
         mime="text/plain"
     )
 
-    # Voice generation
+    # =================================
+    # GENERATE FULL AUDIO
+    # =================================
+
     st.subheader("🔊 မြန်မာအသံဖတ်ရန်")
 
-    if st.button("အသံထုတ်မည်"):
+    if st.button("အသံအပြည့်အစုံ ထုတ်မည်"):
 
-        async def make_audio():
-            communicate = edge_tts.Communicate(
-                st.session_state.recap_text,
-                "my-MM-ThihaNeural"
+        if shutil.which("ffmpeg") is None:
+            st.error(
+                "FFmpeg မတွေ့ပါ။ packages.txt ထဲမှာ ffmpeg ပါမပါ စစ်ပါ။"
             )
 
-            audio_chunks = []
+        else:
 
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    audio_chunks.append(chunk["data"])
+            async def create_audio(text, output_folder):
 
-            return b"".join(audio_chunks)
+                chunks = split_text(text)
 
-        try:
-            with st.spinner("မြန်မာအသံ ထုတ်နေပါသည်..."):
-                st.session_state.audio_data = asyncio.run(
-                    make_audio()
-                )
+                audio_files = []
 
-            st.success("အသံထုတ်ပြီးပါပြီ။")
+                progress = st.progress(0)
+                status = st.empty()
 
-        except Exception as e:
-            st.error("အသံထုတ်ရာတွင် အမှားရှိနေပါသည်။")
-            st.code(str(e))
+                for index, chunk in enumerate(chunks):
 
-    # Display saved audio
+                    status.write(
+                        f"အသံထုတ်နေပါသည်... {index + 1}/{len(chunks)}"
+                    )
+
+                    audio_path = os.path.join(
+                        output_folder,
+                        f"part_{index:03d}.mp3"
+                    )
+
+                    communicate = edge_tts.Communicate(
+                        chunk,
+                        "my-MM-ThihaNeural"
+                    )
+
+                    await communicate.save(audio_path)
+
+                    audio_files.append(audio_path)
+
+                    progress.progress(
+                        (index + 1) / len(chunks)
+                    )
+
+                return audio_files
+
+            try:
+
+                with tempfile.TemporaryDirectory() as temp_folder:
+
+                    audio_files = asyncio.run(
+                        create_audio(
+                            st.session_state.recap_text,
+                            temp_folder
+                        )
+                    )
+
+                    list_path = os.path.join(
+                        temp_folder,
+                        "audio_list.txt"
+                    )
+
+                    with open(list_path, "w", encoding="utf-8") as file:
+
+                        for audio_path in audio_files:
+
+                            safe_path = audio_path.replace("'", "'\\''")
+
+                            file.write(
+                                "file '" + safe_path + "'\n"
+                            )
+
+                    output_path = os.path.join(
+                        temp_folder,
+                        "myanmar_full_recap.mp3"
+                    )
+
+                    subprocess.run(
+                        [
+                            "ffmpeg",
+                            "-y",
+                            "-f", "concat",
+                            "-safe", "0",
+                            "-i", list_path,
+                            "-c", "copy",
+                            output_path
+                        ],
+                        check=True,
+                        capture_output=True,
+                        text=True
+                    )
+
+                    with open(output_path, "rb") as file:
+                        st.session_state.audio_data = file.read()
+
+                st.success("အသံအပြည့်အစုံ ထုတ်ပြီးပါပြီ။")
+
+            except Exception as e:
+                st.error("အသံထုတ်ရာတွင် အမှားရှိနေပါသည်။")
+                st.code(str(e))
+
+
+    # =================================
+    # PLAY AND DOWNLOAD AUDIO
+    # =================================
+
     if st.session_state.audio_data:
+
+        st.success("အသံဖိုင် အသင့်ဖြစ်ပါပြီ။")
 
         st.audio(
             st.session_state.audio_data,
@@ -223,11 +362,16 @@ if st.session_state.recap_text:
         )
 
         st.download_button(
-            "အသံ Download လုပ်မည်",
+            "⬇️ MP3 အသံဖိုင် Download လုပ်မည်",
             st.session_state.audio_data,
-            file_name="myanmar_recap.mp3",
+            file_name="myanmar_full_recap.mp3",
             mime="audio/mpeg"
         )
 
+
+# =====================================
+# FOOTER
+# =====================================
+
 st.divider()
-st.caption("AI MOVIE RECAP AUTO | Version 4.0")
+st.caption("AI MOVIE RECAP AUTO | Version 5.0")
