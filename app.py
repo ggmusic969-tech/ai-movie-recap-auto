@@ -166,7 +166,7 @@ if st.button(" Create Myanmar Recap", type="primary"):
                 file_name="myanmar_movie_recap.txt",
                 mime="text/plain"
             )
-                        st.subheader("မြန်မာအသံဖတ်ရန်")
+            st.subheader("မြန်မာအသံဖတ်ရန်")
             voice = st.selectbox(
                 "အသံရွေးပါ",
                 ["my-MM-ThihaNeural"]
